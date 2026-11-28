@@ -1619,6 +1619,13 @@ for _s, _weeks in _wm_all.items():
             _ko_miss += _k is None and _d is None
 print(f"  kickoffs: {_ko_miss} matchup(s) with no date")
 
+# ── 8. Rivalries tab (docs/data/rivalries/) ─────────────────────────────────
+# Built here, before the loop below swaps in era display names, so a pair
+# keeps one franchise identity across renames (rivalries.py).
+import rivalries
+print("Writing rivalries/...")
+rivalries.build(_wm_all, display_name)
+
 for _s, _weeks in _wm_all.items():
     for _w in _weeks:
         for _g in _w['games']:
