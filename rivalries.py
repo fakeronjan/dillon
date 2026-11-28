@@ -24,7 +24,7 @@ import re
 import pandas as pd
 
 SHRINK_K = 10
-HIGH = 80          # "high" Quality / Stakes / Juice cutoff (strictly greater than)
+HIGH = 80          # "80+" Quality / Stakes / Juice: 80 or more
 ONE_SCORE = 8      # one-score game: final margin of 8 or fewer
 PS_ROUND = {101: 'Wild Card', 102: 'Divisional Round', 103: 'Conference Championship', 104: 'Super Bowl'}
 OUT = 'docs/data/rivalries'
@@ -191,7 +191,7 @@ def _summarize(a, b, ms, league_mean):
         out[f'{key}_n'] = len(vals)
         out[f'{key}_avg'] = round(sum(vals) / len(vals), 1) if vals else None
         out[f'{key}_adj'] = round((sum(vals) + SHRINK_K * league_mean[field]) / (len(vals) + SHRINK_K), 1)
-        out[f'{key}_high'] = sum(v > HIGH for v in vals)
+        out[f'{key}_high'] = sum(v >= HIGH for v in vals)
     return out
 
 
