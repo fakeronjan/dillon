@@ -4,7 +4,7 @@ index.json           the current season's table (through the latest games),
                      plus the list of seasons with a snapshot.
 seasons/<S>.json     the table as of the end of season S (completed seasons;
                      frozen once the season is over).
-scores.json          each pair's Rivalry Score by season (pair-page season rows).
+scores.json          each pair's [Rivalry Score, rank] by season (pair-page season rows).
 pairs/<A>__<B>.json  every meeting, chronological (the page reverses it), with
                      both teams' ratings going in and that game's Quality /
                      Stakes / Juice. Only changes when the pair plays.
@@ -149,7 +149,7 @@ def build(wm_all, display_name, games_csv='all_NFL_games.csv', log=print):
         for r in rows:
             r['prev_rank'] = prev_rank.get(r['slug'])
             if r.get('score') is not None:
-                scores.setdefault(r['slug'], {})[str(S)] = r['score']
+                scores.setdefault(r['slug'], {})[str(S)] = [r['score'], r['rank']]
         prev_rank = {r['slug']: r['rank'] for r in rows if r.get('rank') is not None}
         doc = {'season': S, 'complete': S < cur, 'window': [max(S - WINDOW + 1, first_season), S], 'pairs': rows}
         seasons.append(S)
