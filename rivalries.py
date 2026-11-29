@@ -40,9 +40,10 @@ import pandas as pd
 WINDOW = 30
 Z_HALF_LIFE = 2        # Zeitgeist: a season's weight halves every 2 seasons
 Z_FLOOR = 0.01         # ...and stops counting below 1% (about 13 seasons back)
+Z_BASE = 0.25          # a meeting's own weight in Zeitgeist: big games, not volume, drive it
 Z_PLAYOFF, Z_SB, Z_JUICE = 2, 4, 2
 CCG_AS_SB = True      # a Conference Championship counts like a Super Bowl (week 103 or 104)
-BLEND_Z = 0.6          # Rivalry Score = 60% Zeitgeist + 40% Legacy
+BLEND_Z = 0.65         # Rivalry Score = 65% Zeitgeist + 35% Legacy
 SHRINK_K = 10
 HIGH = 80          # "80+" Quality / Stakes / Juice: 80 or more
 ONE_SCORE = 8      # one-score game: final margin of 8 or fewer
@@ -224,7 +225,7 @@ def _season_table(meetings, S, display_name):
                 continue
             jz = max(0.0, (x['juice'] - 50) / 50) if x.get('juice') is not None else 0.0
             big = x['week'] == 104 or (CCG_AS_SB and x['week'] == 103)
-            zt += w * (1 + Z_PLAYOFF * (x['week'] >= 100) + Z_SB * big + Z_JUICE * jz)
+            zt += w * (Z_BASE + Z_PLAYOFF * (x['week'] >= 100) + Z_SB * big + Z_JUICE * jz)
         r['_zeit'] = zt
         r['_w'] = (wsum, wtot)
         for k in pool:
