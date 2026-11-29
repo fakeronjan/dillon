@@ -14,15 +14,17 @@ team (Redskins -> Commanders), a relocation starts a new one (Oakland Raiders
 vs Las Vegas Raiders). Records cover every game from 1970; the Weekly Matchups
 metrics start in 1971, so 1970 meetings carry no metrics.
 
-Rivalry Score, as of season S: each meeting weighs by recency, a rolling
-30-season window with linear weights (season S counts 30/30, S-29 counts 1/30,
-older seasons nothing). raw = (2 ln(1 + weighted meetings) + weighted playoff
-meetings + 2 * weighted Super Bowls) * sqrt(weighted balance), balance =
-1 - |wins A - wins B| / meetings. The score puts raw on 0-100 among every pair
-active in that window that season: the weakest 0, the median 50, the strongest
-100, linear between. Scaled within each season, not across all of history: the
-data starts in 1970, so early windows are short and would rate low against
-later ones for that reason alone.
+Ratings, as of season S, each put on 0-100 among the pairs active in the
+last 30 seasons (weakest 0, median 50, strongest 100, linear between), so
+scaled within each season, not across all of history:
+  Zeitgeist  how hot the rivalry is now: meetings fade by half every
+             Z_HALF_LIFE seasons; playoff games, Super Bowls and high-Juice
+             games count extra; no evenness factor (era-defining rivalries are
+             often lopsided at the time).
+  Legacy     the whole series through S, every meeting equal:
+             (2 ln(1 + meetings) + playoff meetings + 2 * Super Bowls) * sqrt(balance),
+             balance = 1 - |wins A - wins B| / meetings.
+  Rivalry Score  BLEND_Z * Zeitgeist + (1 - BLEND_Z) * Legacy, rescaled the same way.
 
 Quality / Stakes / Juice averages use the same weights, blended with SHRINK_K
 average games; the 80+ columns count window meetings at 80 or more. Games,
@@ -36,6 +38,10 @@ import os
 import pandas as pd
 
 WINDOW = 30
+Z_HALF_LIFE = 2        # Zeitgeist: a season's weight halves every 2 seasons
+Z_FLOOR = 0.01         # ...and stops counting below 1% (about 13 seasons back)
+Z_PLAYOFF, Z_SB, Z_JUICE = 2, 4, 2
+BLEND_Z = 0.6          # Rivalry Score = 60% Zeitgeist + 40% Legacy
 SHRINK_K = 10
 HIGH = 80          # "80+" Quality / Stakes / Juice: 80 or more
 ONE_SCORE = 8      # one-score game: final margin of 8 or fewer
@@ -203,7 +209,20 @@ def _season_table(meetings, S, display_name):
                     high[k] += v >= HIGH
                     pool[k].append((w, v))
         r['active'] = G > 0
-        r['_raw'] = (2 * math.log1p(G) + PS + 2 * SB) * math.sqrt(1 - abs(wa - wb) / G) if G else None
+        # Legacy: the whole series through S, every meeting counted equally.
+        n = r['games']
+        r['_leg'] = (2 * math.log1p(n) + r['ps_games'] + 2 * r['sb_games']) * math.sqrt(r['balance'])
+        # Zeitgeist: recent meetings, fading by half every Z_HALF_LIFE seasons;
+        # playoff games, Super Bowls and high-Juice games count extra. No
+        # evenness factor: era-defining rivalries are often lopsided at the time.
+        zt = 0.0
+        for x in ms:
+            w = 0.5 ** ((S - x['season']) / Z_HALF_LIFE)
+            if w < Z_FLOOR:
+                continue
+            jz = max(0.0, (x['juice'] - 50) / 50) if x.get('juice') is not None else 0.0
+            zt += w * (1 + Z_PLAYOFF * (x['week'] >= 100) + Z_SB * (x['week'] == 104) + Z_JUICE * jz)
+        r['_zeit'] = zt
         r['_w'] = (wsum, wtot)
         for k in pool:
             r[f'{k}_high'] = high[k]
@@ -211,26 +230,34 @@ def _season_table(meetings, S, display_name):
 
     # League-wide weighted means for the blend, then the percentile score.
     mean = {k: (sum(w * v for w, v in pool[k]) / sum(w for w, _ in pool[k]) if pool[k] else 50.0) for k in pool}
-    active = sorted((r['_raw'] for r in rows if r['active']))
-    n = len(active)
-    med = (active[(n - 1) // 2] + active[n // 2]) / 2 if n else 0
+    def stretch(vals):
+        """0-100 among the active pairs: weakest 0, median 50, strongest 100, linear between."""
+        v = sorted(vals.values())
+        if not v:
+            return {}
+        n = len(v)
+        med = (v[(n - 1) // 2] + v[n // 2]) / 2
+        out = {}
+        for k, x in vals.items():
+            out[k] = 50 + 50 * (x - med) / ((v[-1] - med) or 1) if x >= med else 50 * (x - v[0]) / ((med - v[0]) or 1)
+        return out
+
+    act = [r for r in rows if r['active']]
+    z = stretch({r['slug']: r['_zeit'] for r in act})
+    lg = stretch({r['slug']: r['_leg'] for r in act})
+    blend = stretch({k: BLEND_Z * z[k] + (1 - BLEND_Z) * lg[k] for k in z})
     for r in rows:
         wsum, wtot = r.pop('_w')
         for k in pool:
             r[f'{k}_adj'] = round((wsum[k] + SHRINK_K * mean[k]) / (wtot[k] + SHRINK_K), 1) if r['active'] else None
-        raw = r.pop('_raw')
-        if raw is None:
-            r['score'] = None
+        r.pop('_zeit'); r.pop('_leg')
+        if r['slug'] in blend:
+            r['score'] = int(round(blend[r['slug']]))
+            r['zeitgeist'] = int(round(z[r['slug']]))
+            r['legacy'] = int(round(lg[r['slug']]))
+            r['raw'] = blend[r['slug']]
         else:
-            # 0-100 with the season's middle rivalry at 50: linear from the
-            # weakest (0) to the median (50) to the strongest (100). Keeps the
-            # top spread out, where a percentile would tie the top 1% at 99-100.
-            if raw >= med:
-                sc = 50 + 50 * (raw - med) / ((active[-1] - med) or 1)
-            else:
-                sc = 50 * (raw - active[0]) / ((med - active[0]) or 1)
-            r['score'] = int(round(sc))
-            r['raw'] = round(raw, 3)
+            r['score'] = r['zeitgeist'] = r['legacy'] = None
     ranked = sorted((r for r in rows if r['score'] is not None), key=lambda r: (-r['raw'], r['slug']))
     for i, r in enumerate(ranked, 1):
         r['rank'] = i
