@@ -41,6 +41,7 @@ WINDOW = 30
 Z_HALF_LIFE = 2        # Zeitgeist: a season's weight halves every 2 seasons
 Z_FLOOR = 0.01         # ...and stops counting below 1% (about 13 seasons back)
 Z_PLAYOFF, Z_SB, Z_JUICE = 2, 4, 2
+CCG_AS_SB = True      # a Conference Championship counts like a Super Bowl (week 103 or 104)
 BLEND_Z = 0.6          # Rivalry Score = 60% Zeitgeist + 40% Legacy
 SHRINK_K = 10
 HIGH = 80          # "80+" Quality / Stakes / Juice: 80 or more
@@ -211,7 +212,8 @@ def _season_table(meetings, S, display_name):
         r['active'] = G > 0
         # Legacy: the whole series through S, every meeting counted equally.
         n = r['games']
-        r['_leg'] = (2 * math.log1p(n) + r['ps_games'] + 2 * r['sb_games']) * math.sqrt(r['balance'])
+        big = r['sb_games'] + (sum(x['week'] == 103 for x in ms) if CCG_AS_SB else 0)
+        r['_leg'] = (2 * math.log1p(n) + r['ps_games'] + 2 * big) * math.sqrt(r['balance'])
         # Zeitgeist: recent meetings, fading by half every Z_HALF_LIFE seasons;
         # playoff games, Super Bowls and high-Juice games count extra. No
         # evenness factor: era-defining rivalries are often lopsided at the time.
@@ -221,7 +223,8 @@ def _season_table(meetings, S, display_name):
             if w < Z_FLOOR:
                 continue
             jz = max(0.0, (x['juice'] - 50) / 50) if x.get('juice') is not None else 0.0
-            zt += w * (1 + Z_PLAYOFF * (x['week'] >= 100) + Z_SB * (x['week'] == 104) + Z_JUICE * jz)
+            big = x['week'] == 104 or (CCG_AS_SB and x['week'] == 103)
+            zt += w * (1 + Z_PLAYOFF * (x['week'] >= 100) + Z_SB * big + Z_JUICE * jz)
         r['_zeit'] = zt
         r['_w'] = (wsum, wtot)
         for k in pool:
