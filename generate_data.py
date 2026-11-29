@@ -1565,7 +1565,7 @@ _wm_ratings = pd.read_csv('dillon_react_ratings.csv').rename(columns={'ranking_i
     ['season', 'week_id', 'name', 'rating', 'rank', 'rating_o', 'rating_d']]
 _wm_all = weekly_matchups.build_cached(WM_SEASONS, _sim_games, _wm_ratings, _conf_div_for,
                                       _cur_season, _schedule)
-weekly_matchups.add_juice(_wm_all)          # ranked against every game in the pool
+weekly_matchups.add_juice(_wm_all, {s for s in WM_SEASONS if s != int(_cur_season)})   # ranked against completed seasons
 
 # Kickoffs: Eastern date + time (PFR and nflverse both list Eastern) -> UTC,
 # so the page shows each viewer's local time. zoneinfo applies the DST rules

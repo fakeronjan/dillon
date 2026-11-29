@@ -164,9 +164,24 @@ def build_season(season, games, ratings, conf_div, schedule=None, n_sims=N_SIMS,
 SB_K_START, SB_K_END = 4.0, 8.0
 
 
-def add_juice(seasons):
-    """seasons: {season: weeks (build_season output)}. Adds 'quality',
-    'stakes' and 'juice' (0-100) to every game, ranked against all of them."""
+def _pct(ref_sorted, x):
+    """Percentile (0-1) of x within ref, matching pandas rank(pct=True)'s
+    average rank for values already in ref."""
+    lo = np.searchsorted(ref_sorted, x, side='left')
+    hi = np.searchsorted(ref_sorted, x, side='right')
+    return ((lo + hi + 1) / 2) / len(ref_sorted)
+
+
+def add_juice(seasons, pool_seasons):
+    """seasons: {season: weeks (build_season output)}; pool_seasons: the
+    completed seasons to rank against. Adds 'quality', 'stakes_score' and
+    'juice' (0-100) to every game.
+
+    The ranking pool is COMPLETED seasons only (as DUNCAN): ranking against the
+    live season too moved every historical score on every run, rewriting all
+    season files and every Rivalries pair file daily. Live-season games are
+    placed within the completed seasons' distribution, so history only
+    re-ranks once a year, when a season finishes."""
     rows = []
     for season, weeks in seasons.items():
         last = max((w['week'] for w in weeks if w['week'] < 100), default=18)
@@ -177,15 +192,19 @@ def add_juice(seasons):
                 st = list(g['stakes'].values())
                 po = 0.0 if ps else sum((s['po_win'] or 0) - (s['po_loss'] or 0) for s in st)
                 sb = sum((s['sb_win'] or 0) - (s['sb_loss'] or 0) for s in st)
-                rows.append((g, min(g['home_rating'], g['away_rating']), max(g['home_rating'], g['away_rating']),
-                             1 - abs(2 * g['p_home'] - 1), po + k * sb))
+                rows.append((g, season in pool_seasons, min(g['home_rating'], g['away_rating']),
+                             max(g['home_rating'], g['away_rating']), 1 - abs(2 * g['p_home'] - 1), po + k * sb))
     if not rows:
         return
-    df = pd.DataFrame([r[1:] for r in rows], columns=['qmin', 'qmax', 'close', 'stake'])
-    q = (0.35 * df['qmin'].rank(pct=True) + 0.35 * df['qmax'].rank(pct=True)
-         + 0.3 * df['close'].rank(pct=True)).rank(pct=True) * 100
-    s = df['stake'].rank(pct=True) * 100
+    df = pd.DataFrame([r[1:] for r in rows], columns=['pool', 'qmin', 'qmax', 'close', 'stake'])
+    ref = df[df['pool']] if df['pool'].any() else df          # first-ever season: rank against itself
+    pool_mask = df['pool'].to_numpy() if df['pool'].any() else np.ones(len(df), bool)
+    parts = {c: np.sort(ref[c].to_numpy()) for c in ('qmin', 'qmax', 'close')}
+    q_raw = sum(w * _pct(parts[c], df[c].to_numpy()) for c, w in (('qmin', .35), ('qmax', .35), ('close', .3)))
+    q = _pct(np.sort(q_raw[pool_mask]), q_raw) * 100
+    s = _pct(np.sort(ref['stake'].to_numpy()), df['stake'].to_numpy()) * 100
     for (g, *_), qq, ss in zip(rows, q, s):
+        qq, ss = min(qq, 100), min(ss, 100)
         g['quality'], g['stakes_score'] = int(round(qq)), int(round(ss))
         g['juice'] = int(round(np.sqrt(qq * ss)))
 
