@@ -25,13 +25,15 @@ from scipy.special import ndtr
 
 N_SIMS = 10_000            # every snapshot, playoffs included (fleet standard since 2026-10-02)
 
+# Refit 2026-12 for the mock-game ratings (smaller rating gaps): same procedure as the original fit,
+# new value = old value x (refit on new ratings / refit on old ratings). research: goat-face-validity-2026-12/shrink
 ERA_PARAMS = [             # (first season, A, home pts)
-    (1970, 0.0584, 3.83),
-    (1980, 0.0504, 4.41),
-    (1990, 0.0498, 5.50),
-    (2000, 0.0491, 4.17),
-    (2010, 0.0521, 3.52),
-    (2020, 0.0511, 1.92),
+    (1970, 0.0724, 3.09),
+    (1980, 0.0632, 3.53),
+    (1990, 0.0638, 4.31),
+    (2000, 0.0622, 3.29),
+    (2010, 0.0676, 2.71),
+    (2020, 0.0647, 1.52),
 ]
 
 # Ratings aren't fixed for the rest of the season: a week-2 rating is mostly
@@ -42,7 +44,7 @@ ERA_PARAMS = [             # (first season, A, home pts)
 # before, understated early error by half and kept drift going past midseason
 # when the ratings had already caught up.)
 DRIFT_LEFT = [0.0, 0.43, 0.59, 0.72, 0.88, 1.0]
-DRIFT_SD = [0.0, 0.0, 2.97, 7.45, 11.88, 14.44]
+DRIFT_SD = [0.0, 0.0, 2.61, 5.68, 8.73, 11.35]   # 2026-12 refit (was [0.0, 0.0, 2.97, 7.45, 11.88, 14.44])
 
 
 def drift_sd(frac_left):

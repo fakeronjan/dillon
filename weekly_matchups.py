@@ -26,8 +26,10 @@ import pandas as pd
 import playoff_sim
 
 N_SIMS = 10_000                   # fleet standard since 2026-10-02
-LINE_LAM = 0.63
-TOTAL_B = 0.545
+# Refit 2026-12 for the mock-game ratings (smaller rating gaps): same procedure as the original fit,
+# new value = old value x (refit on new ratings / refit on old ratings). research: goat-face-validity-2026-12/shrink
+LINE_LAM = 0.804   # was 0.63
+TOTAL_B = 0.701   # was 0.545
 
 
 def _record(w, l, t):
